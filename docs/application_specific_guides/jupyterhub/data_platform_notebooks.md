@@ -20,30 +20,21 @@ per-course images built from the `ol-notebooks` GitHub Enterprise org. Different
 Pulumi stack, different image, different audience.
 ///
 
-/// admonition | Pending two deployments
+/// admonition | Moving from Starburst Galaxy to StarRocks
     type: warning
 
-This page describes the environment **after** two changes land:
-[ol-data-platform#2630](https://github.com/mitodl/ol-data-platform/pull/2630)
-(the OAuth2-enabled templates) and
-[ol-infrastructure#5700](https://github.com/mitodl/ol-infrastructure/pull/5700)
-(which seeds all three template files instead of only `getting_started.py`, and
-supplies `TRINO_CATALOG`).
+The warehouse behind these notebooks is moving from Starburst Galaxy (Trino) to
+StarRocks, and this page describes StarRocks. The change is
+[ol-data-platform#3542](https://github.com/mitodl/ol-data-platform/pull/3542)
+(the `ol-notebook` login and the StarRocks templates) and
+[ol-infrastructure#7268](https://github.com/mitodl/ol-infrastructure/pull/7268)
+(hub token access, the StarRocks endpoint per environment, and the new image).
 
-There are three states, and they differ:
-
-- **Neither landed.** `~/notebooks/` holds only a `getting_started.py` that
-  authenticates with a Keycloak token Galaxy rejects, so every query 401s and
-  the sign-in flow below does not exist yet.
-- **#2630 merged and its image published, #5700 not yet applied.** The existing
-  hook copies only `getting_started.py` — but from the new image, so a user
-  spawning a fresh server gets the working OAuth2 template. `demo.py` and
-  `README.md` are still absent.
-- **Both applied.** All three files arrive.
-
-In every state, a user who *already* has `~/notebooks/getting_started.py` keeps
-their old copy, because the hook uses `cp -n` — see Troubleshooting for the
-reseed. Remove this notice once both stacks are deployed.
+Production keeps the old `TRINO_*` variables until Galaxy is shut down (the
+Starburst contract ends 2027-01-30), so a notebook written against Galaxy keeps
+working there until then. QA and CI no longer set them. A user who already has
+the seeded files keeps their Galaxy copies, because the seeding hook uses
+`cp -n`; see Troubleshooting for the reseed.
 ///
 
 ## Audience
@@ -61,15 +52,14 @@ request, no VPN.
    computation, not for making queries faster — query work happens on the
    warehouse cluster, not in the pod.
 3. Open `getting_started.py` from `~/notebooks/` and run the cells top to
-   bottom.
-4. The first query prints a Starburst Galaxy login link. Open it, sign in with
-   the same SSO account, and the query resumes on its own.
+   bottom. There is no second login: the notebook queries the warehouse with
+   the token from the SSO sign-in in step 1.
 
 Three files are seeded into every user's `~/notebooks/`:
 
 | File | Purpose |
 |---|---|
-| `getting_started.py` | Minimal template — signs in, registers the warehouse engine, loads the usual libraries. Copy it to start something new. |
+| `getting_started.py` | Minimal template. Connects to the warehouse as you, registers the `engine`, loads the usual libraries. Copy it to start something new. |
 | `demo.py` | Full tour — finding tables, both query styles, star-schema joins, reactive inputs, charts, and the traps. |
 | `README.md` | In-notebook quick reference; this page is the fuller version. |
 
@@ -100,10 +90,10 @@ Each notebook gets its own isolated Python environment, built from a
 
 ```python
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.12"
 # dependencies = [
+#   "ol-notebook",
 #   "polars>=1.0",
-#   "trino[sqlalchemy]>=0.330",
 # ]
 # ///
 ```
@@ -112,74 +102,72 @@ Each notebook gets its own isolated Python environment, built from a
 kernel. This is deliberate: the header is a complete, versioned record of what
 the notebook needs, so it runs the same way for the next person.
 
-The templates ship with polars, pandas, numpy, pyarrow, and altair. Heavier
+`ol-notebook` is the platform's own package, built into the image; uv finds it
+there rather than on PyPI. The templates also ship with polars, pandas, numpy,
+pyarrow, and altair. Heavier
 libraries (scikit-learn, statsmodels, scipy) are intentionally not
 pre-declared — adding them per notebook keeps notebooks that do not need them
 starting quickly.
 
 ## How warehouse authentication works
 
-Two separate sign-ins, which is worth understanding before something looks
-broken:
+There is one sign-in. JupyterHub authenticates the user against the
+`ol-data-platform` Keycloak realm via `GenericOAuthenticator` and keeps the
+tokens Keycloak issues for that login. The warehouse is StarRocks, whose
+`keycloak_jwt` security integration accepts those same Keycloak tokens and logs
+the user in as the name in the token's `starrocks_username` claim.
 
-1. **Into the notebook environment.** JupyterHub authenticates the user against
-   the `ol-data-platform` Keycloak realm via `GenericOAuthenticator`. This is
-   the login at the start.
-2. **Into the warehouse.** Starburst Galaxy authenticates query clients
-   *itself*, through its own OAuth2 flow, federating the login to the same SSO.
-   The notebook prints a link, the user opens it, Galaxy issues its own token.
+The `ol-notebook` package in the image does the warehouse side:
 
-The second step is not redundant, and this is the part that most often surprises
-people:
+```python
+import os
 
-/// admonition | Galaxy does not accept externally-issued JWTs
-    type: danger
+from ol_notebook import warehouse
 
-JWT authentication against a customer's own JWKS is a Starburst **Enterprise**
-feature. Starburst **Galaxy** authenticates query clients only by Galaxy
-username/password (including service accounts) over HTTP Basic, or by Galaxy's
-own OAuth2 `externalAuthentication` flow in which Galaxy is the authorization
-server.
+engine = warehouse.engine()  # for SQL cells; fills the data sources panel
+catalog = os.environ["STARROCKS_CATALOG"]
+```
 
-A Keycloak access token handed to Galaxy as a bearer JWT is rejected with
-`error 401: b'Authentication required'`. The original template did exactly
-that, and no amount of Keycloak audience, scope, or mapper configuration can
-fix it — the mechanism does not exist.
+On every new connection, `ol-notebook` asks the hub API for the user's current
+ID token and logs in to StarRocks with it. The hub refreshes the token from the
+user's refresh token when it is close to expiry, so a restarted kernel needs no
+new login and a long session keeps working for as long as the hub login lasts.
+Nothing in the pod holds a token longer than one login handshake. Each single-user server can read
+its own user's tokens from the hub and nobody else's.
 
-See [issue #2624](https://github.com/mitodl/ol-data-platform/issues/2624).
-///
+Queries run as the individual user, so access is exactly what that user's
+StarRocks roles grant, and queries are attributable to them.
 
-The upside of Galaxy owning the handshake is real: queries run as the individual
-user, so access is exactly what that user's Galaxy role grants, and queries are
-attributable in the audit log.
-
-The token is cached in memory and reused for as long as Galaxy accepts it, so
-signing in is not per-query. It is not guaranteed to be once per session either:
-`trino-python-client` re-runs the redirect flow whenever a cached token is
-rejected — expiry or revocation — and this deployment sets no maximum session
-age, so a user can be prompted again mid-session. Restarting the kernel also
-means signing in again.
-
-Only the endpoint is configured for users:
+Configured for users:
 
 | Variable | Meaning |
 |---|---|
-| `TRINO_HOST` | Starburst Galaxy endpoint |
-| `TRINO_PORT` | `443` |
-| `TRINO_CATALOG` | Default warehouse catalog |
+| `STARROCKS_HOST` | StarRocks frontend for this environment. `ol-notebook` connects to it over TLS on port 9030. |
+| `STARROCKS_CATALOG` | The data lake catalog, e.g. `ol_data_lake_production` (`ol_data_lake_qa` in QA). The templates use it to qualify table names. |
 
-`TRINO_USER` is deliberately **not** set. marimo's environment scanner offers a
-one-click "Quick add" Trino connection when `TRINO_HOST`, `TRINO_USER` and
-`TRINO_CATALOG` are all present, and the snippet it generates uses
-`BasicAuthentication` or no auth at all — neither of which Galaxy accepts here.
-Setting it would surface a one-click connection that 401s.
+A StarRocks connection starts in `default_catalog`, not the lake, so every
+table name is `catalog.schema.table`. The templates build `dimensional` (e.g.
+`ol_data_lake_production.ol_warehouse_production_dimensional`) from
+`STARROCKS_CATALOG`, so the same notebook runs in QA and production.
+
+The CI hub's StarRocks has no Keycloak login, so notebooks on `nb-ci` cannot
+query it.
+
+/// admonition | Why this did not work on Galaxy
+    type: info
+
+Starburst Galaxy does not accept externally issued JWTs (customer-JWKS JWT
+authentication is a Starburst Enterprise feature), so Galaxy notebooks needed a
+second, Galaxy-owned OAuth2 login with a link printed in the cell. StarRocks
+accepts the Keycloak token directly, which is what removes that step. See
+[issue #2624](https://github.com/mitodl/ol-data-platform/issues/2624).
+///
 
 ## Finding data
 
-The **Explore variables and data sources** panel lists the `warehouse` engine;
-expanding it lists schemas and tables. Schemas load on expand rather than up
-front — marimo does not eagerly scan a remote warehouse (`trino` is not in its
-cheap-discovery list), so an unexpanded tree is not an empty one.
+The **Explore variables and data sources** panel lists the `engine`. Expand it,
+then the catalog named in `STARROCKS_CATALOG`, to see schemas and tables.
+Schemas load when you expand them, so an unexpanded tree is not an empty one.
 
 The warehouse is built by dbt in layers, and the schema suffix names the layer:
 
@@ -225,21 +213,23 @@ This produces plausible wrong numbers rather than an error, which is why
 
 ## Two ways to query
 
-**SQL cells** — `mo.sql("SELECT ...", engine=warehouse)`. The editor treats it
-as SQL with column completion, the result is a dataframe, and the cell joins the
-reactive graph so downstream cells update by themselves. One statement, one
-result, whole result in memory, no parameter binding.
+**SQL cells**: `mo.sql(f"SELECT ... FROM {dimensional}.dim_course",
+engine=engine)`. The editor treats it as SQL with column completion, the result
+is a dataframe, and the cell joins the reactive graph so downstream cells update
+by themselves. One statement, one result, whole result in memory, no parameter
+binding.
 
-**The DB-API cursor** — `cur.execute("SELECT ...")`. Ordinary Python: loop it,
-build the SQL from a list, stream with `fetchmany`. It also holds
-connection-scoped state — `SET SESSION` and `USE` survive on the cursor but not
-in a SQL cell, which opens a fresh connection per statement — and `cur.stats` is
-how to find out why a query is slow. Returns tuples, no SQL editing support, and
-marimo cannot see the dependency.
+**The DB-API cursor**: `warehouse.connect()`. Ordinary Python: loop it, build
+the SQL from a list, stream with `fetchmany`. It also holds connection-scoped
+state such as `SET CATALOG`, which a SQL cell cannot, because the engine opens a
+fresh connection per statement. Returns tuples, no SQL editing support, and
+marimo cannot see the dependency. Open the connection in the cell that uses it
+and close it there (`contextlib.closing`), so each cell logs in with the
+current token.
 
-Reach for a SQL cell. It is not restricted to `SELECT`: `SHOW`, `EXPLAIN` and
-DDL run there too, and any statement returning rows comes back as a dataframe.
-Drop to the cursor for a loop, a stream, session state, or `cur.stats`.
+Reach for a SQL cell. It is not restricted to `SELECT`: `SHOW` and `EXPLAIN`
+run there too, and `EXPLAIN` is how to find out why a query is slow. Drop to the
+cursor for a loop, a stream, or session state.
 
 ## Working with personal data
 
@@ -255,9 +245,9 @@ normalise `SELECT *` on a table full of identifiers.
   anyone who knows the cohort.
 - Home directories are persistent volumes. A CSV of learner rows written there
   outlives the question it was written to answer.
-- Queries **through Galaxy** run as the individual user and are logged. That
-  does not extend to direct S3/Glue reads, which run under the shared pod role
-  — see Known gaps.
+- Queries **through StarRocks** run as the individual user. That does not
+  extend to direct S3/Glue reads, which run under the shared pod role (see
+  Known gaps).
 
 ## Using Claude
 
@@ -302,8 +292,7 @@ applies to what you put in a prompt too.
 
 After **4 hours idle** the culler stops your whole single-user server — the pod
 and JupyterLab with it, not just the kernels — and there is no absolute session
-limit. Home directories survive; anything held only in memory does not, and you
-sign in to Galaxy again on the next server.
+limit. Home directories survive; anything held only in memory does not.
 
 ## Sharing work
 
@@ -318,14 +307,15 @@ sign in to Galaxy again on the next server.
 
 | Symptom | Cause and fix |
 |---|---|
-| `401 Authentication required`, and no login link ever appears | You are on an old `getting_started.py` from before the Galaxy OAuth2 change. The seeding hook uses `cp -n`, so it never overwrites a file you already have — a pre-existing copy is left in place and keeps using the rejected Keycloak token. Delete or rename `~/notebooks/getting_started.py`, then restart your server so the hook reseeds it. Only that file is affected — `demo.py` ships with the OAuth2 flow already, so leave it alone rather than risk your edits. |
-| `401 Authentication required` | Galaxy sign-in never completed, or the kernel restarted. Re-run the connect cell and open the link. |
-| The login link never appears | It renders as a callout in the cell's own output while the cell blocks. If that output is empty, check the cell's **console** pane — the templates also `print()` the URL as a fallback for when the callout cannot reach the frontend. |
-| The login link does not work | Each retry mints a new link and retires the previous one. Re-run the connect cell for a fresh link. |
-| `Catalog must be specified` | An unqualified table name with no session catalog. Qualify it, or query through the `warehouse` engine. |
+| `KeyError: 'TRINO_HOST'` in QA, or a Starburst Galaxy login link | You are on a template from before the StarRocks change (in production it still works until Galaxy is shut down). The seeding hook uses `cp -n`, so it never overwrites a file you already have. Rename `getting_started.py`, `demo.py` and `README.md` in `~/notebooks/`, then restart your server from `/hub/home` so the hook reseeds them, and copy your own cells across. |
+| `WarehouseAccessError: Your JupyterHub login has expired` | The hub could not renew your token because your hub login ended. Reload the JupyterHub page, sign in again, and re-run the cell. |
+| `WarehouseAccessError: JupyterHub returned no Keycloak token for this server` | Your server started before JupyterHub could hand tokens to it. Stop it from `/hub/home`, start it again, and re-run the cell. |
+| `WarehouseAccessError: The access token has no starrocks_username claim` | Your Keycloak account has no `saml_uid` attribute, which the claim is mapped from. Ask the platform team to fix the account. |
+| `No database selected` or `Unknown database` | A table name without its catalog. Use `{dimensional}.table`, or the full `catalog.schema.table`. |
+| `StarRocks planner use long time ... in logical phase` | StarRocks stopped planning at its time limit, which fetching a lake table's metadata can run past. Re-run the cell, or put `/*+ SET_VAR(new_planner_optimize_timeout = 10000) */` right after `SELECT`. |
 | Counts look too high | A join to an SCD2 dimension missing its version filter, so the key matched every historical version. Add `AND <dim>.is_current` for a current-state question, or match the fact's date against the row's `effective_date`/`end_date` interval for an as-of one. |
-| Data sources panel looks empty | Expand `warehouse`; schemas load lazily. An entry reading *no databases available* is a raw DB-API connection and can never show a tree. |
-| Query never returns | Missing `LIMIT` on a fact table. `cur.stats` shows what the cluster is processing. |
+| Data sources panel looks empty | Expand `engine`, then the lake catalog; schemas load lazily. An entry reading *no databases available* is a raw DB-API connection and can never show a tree. |
+| Query never returns | Missing `LIMIT` on a fact table. Interrupt the kernel, add one, and `EXPLAIN` the query to see what it scans. |
 | `ModuleNotFoundError` right after `pip install` | Sandbox mode. Add the package to the `/// script` header and restart the kernel. |
 | Pod will not start | Check the chosen profile; **Large** needs a node with room. Retry with **Standard**. |
 | `AccessDeniedException` calling a Bedrock model, possibly after it worked for a few minutes | The model isn't enabled for the AWS account. Ask the platform team to enable it, or use one that is (the assistant's default is). |
@@ -336,13 +326,18 @@ sign in to Galaxy again on the next server.
 | Piece | Location |
 |---|---|
 | Image and notebook templates | [`ol-data-platform/images/marimo-jupyterlab/`](https://github.com/mitodl/ol-data-platform/tree/main/images/marimo-jupyterlab) |
+| Warehouse login (`ol-notebook`) | [`ol-data-platform/packages/ol-notebook/`](https://github.com/mitodl/ol-data-platform/tree/main/packages/ol-notebook) |
 | JupyterHub deployment | [`ol-infrastructure/src/ol_infrastructure/applications/jupyterhub_data/`](https://github.com/mitodl/ol-infrastructure/tree/main/src/ol_infrastructure/applications/jupyterhub_data) |
 | Published notebook apps | [`ol-infrastructure/src/ol_infrastructure/applications/marimo_data/`](https://github.com/mitodl/ol-infrastructure/tree/main/src/ol_infrastructure/applications/marimo_data) |
 | Keycloak clients (`ol-marimo-client`, `ol-marimo-app-client`) | [`substructure/keycloak/ol_data_platform.py`](https://github.com/mitodl/ol-infrastructure/blob/main/src/ol_infrastructure/substructure/keycloak/ol_data_platform.py) |
 | Warehouse models | [`ol-data-platform/src/ol_dbt/models/`](https://github.com/mitodl/ol-data-platform/tree/main/src/ol_dbt/models) |
 
 The image builds and publishes to `ghcr.io/mitodl/marimo-jupyterlab` on every
-push to `main` that touches `images/marimo-jupyterlab/`. Templates are baked
+push to `main` that touches `images/marimo-jupyterlab/`,
+`packages/ol-notebook/` or the build workflow. The deployment pins its tag as
+`MARIMO_JUPYTERLAB_VERSION` in ol-infrastructure's `src/bridge/lib/versions.py`,
+so a new image reaches users only after that pin is bumped and the stack is
+applied. Templates are baked
 into the image at `/usr/local/share/marimo/templates/` and copied into
 `~/notebooks/` by a `singleuser.lifecycleHooks.postStart` hook using `cp -n`, so
 a user's edited copy on the persistent volume is never overwritten.
@@ -357,6 +352,32 @@ do not reach existing users automatically. Tell them to delete or rename their
 copy **and then restart their notebook server** — the reseed runs only in the
 pod's `postStart` hook, so deleting a file in a running server does not bring
 the new one back and leaves them with neither.
+
+### Warehouse tokens
+
+Four pieces of the `jupyterhub_data` stack and the Keycloak realm make the
+single sign-in work, and breaking any one of them surfaces as a
+`WarehouseAccessError` in every notebook:
+
+- `enable_auth_state` stores each user's Keycloak tokens, encrypted, in the hub
+  database.
+- The `user` and `server` roles carry `admin:auth_state!user`, so a single-user
+  server's `JUPYTERHUB_API_TOKEN` can read its own user's tokens and no one
+  else's. A server started before this scope existed keeps its old token until
+  it restarts.
+- A `refresh_user` hook (with `auth_refresh_age` 60s) refreshes the tokens when
+  the ID token has less than two minutes left. A dead refresh token makes the
+  hub answer 403, which `ol-notebook` reports as an expired hub login.
+- `ol-marimo-client`, the hub's Keycloak client, has a `starrocks_username`
+  mapper from the `saml_uid` attribute. StarRocks' `keycloak_jwt` integration
+  logs the user in under that claim.
+
+The tokens include a refresh token, so servers reach the hub API over HTTPS
+(`KubeSpawner.hub_connect_url` is the hub's public name, routed in-cluster to
+the APISIX gateway with a `hostAliases` entry), and `ol-notebook` refuses a
+non-HTTPS `JUPYTERHUB_API_URL`. The StarRocks connection is TLS too: the
+client plugin sends a token only over TLS, so `STARROCKS_HOST` is the FE
+certificate's name and another `hostAliases` entry points it at the FE Service.
 
 ### Claude and Bedrock
 
@@ -389,26 +410,15 @@ when the value changes.
 
 ### Known gaps
 
-- **Published (run-mode) marimo apps cannot authenticate to Galaxy yet.** The
-  `marimo_data` stack provisions the `ol-marimo-app-client` service account for
-  Trino access, but client credentials against Keycloak yield a Keycloak JWT,
-  which Galaxy rejects for the same reason described above. Published apps have
-  no user session, so the OAuth2 flow is not available to them either — they
-  need a Galaxy service account. The credentials themselves are already synced
-  — `marimo_data` creates an `OLVaultK8SSecret` that reads `sso/marimo-app`
-  into the `marimo-app-oidc-secret` Kubernetes Secret — but no application
-  consumes that Secret yet, so nothing is broken in production today.
-- **All three stacks point `trino_host` at the production Galaxy cluster** while
-  the IRSA role grants S3 and Glue on `ol-data-lake-*-<environment>`. Notebooks
-  on `nb-ci` and `nb-qa` therefore query production through Trino while holding
-  AWS credentials scoped to their own environment — the policy is parameterised
-  by `stack_info.env_suffix`, so `nb-ci` gets CI-scoped and `nb-qa` QA-scoped
-  access. Either way the two access paths disagree about which environment the
-  pod is in.
-- **Direct lake access is not authorized or attributed per user.** That IRSA
-  policy is attached to one service-account role shared by every single-user
-  pod, so a notebook can read a table from S3/Glue even where the user's Galaxy
-  role denies it, and CloudTrail records the pod identity rather than their SSO
+- **Published (run-mode) marimo apps use a different login.** They have no hub,
+  so APISIX logs the viewer in through `ol-marimo-app-client` and forwards
+  their access token in `X-Access-Token`, which `ol-notebook` uses in place of
+  the hub token. Author code in a published app can read each viewer's token
+  while it is valid; see the `marimo_data` stack's module docstring.
+- **Direct lake access is not authorized or attributed per user.** The pods
+  share one IRSA role with S3 and Glue read on `ol-data-lake-*-<environment>`,
+  so a notebook can read a table from S3/Glue even where the user's StarRocks
+  roles deny it, and CloudTrail records the pod identity rather than their SSO
   identity. The notebook templates deliberately document no direct-read recipe,
   but that is documentation, not a control. Narrowing the role or issuing
   per-user credentials is the actual fix. Bedrock calls go through the same
