@@ -223,6 +223,8 @@ nav:
           - JupyterHub:
               - Course Notebooks Admin Guide: application_specific_guides/jupyterhub/jupyterhub_admin_guide.md
               - Data Platform Notebooks: application_specific_guides/jupyterhub/data_platform_notebooks.md
+          - Data Platform:
+              - Querying the Data Warehouse: application_specific_guides/data_platform/querying_the_warehouse.md
           - Keycloak:
               - Inviting New Users to Keycloak Realms: application_specific_guides/keycloak/inviting_users_to_realms.md
       - Monitoring And Observability:
