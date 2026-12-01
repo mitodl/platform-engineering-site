@@ -104,10 +104,9 @@ the notebook needs, so it runs the same way for the next person.
 
 `ol-notebook` is the platform's own package, built into the image; uv finds it
 there rather than on PyPI. The templates also ship with polars, pandas, numpy,
-pyarrow, and altair. Heavier
-libraries (scikit-learn, statsmodels, scipy) are intentionally not
-pre-declared — adding them per notebook keeps notebooks that do not need them
-starting quickly.
+pyarrow, and altair. Heavier libraries (scikit-learn, statsmodels, scipy) are
+intentionally not pre-declared — adding them per notebook keeps notebooks that
+do not need them starting quickly.
 
 ## How warehouse authentication works
 
@@ -132,8 +131,9 @@ On every new connection, `ol-notebook` asks the hub API for the user's current
 ID token and logs in to StarRocks with it. The hub refreshes the token from the
 user's refresh token when it is close to expiry, so a restarted kernel needs no
 new login and a long session keeps working for as long as the hub login lasts.
-Nothing in the pod holds a token longer than one login handshake. Each single-user server can read
-its own user's tokens from the hub and nobody else's.
+Nothing in the pod holds a token longer than one login handshake. Each
+single-user server can read its own user's tokens from the hub and nobody
+else's.
 
 Queries run as the individual user, so access is exactly what that user's
 StarRocks roles grant, and queries are attributable to them.
@@ -337,10 +337,10 @@ push to `main` that touches `images/marimo-jupyterlab/`,
 `packages/ol-notebook/` or the build workflow. The deployment pins its tag as
 `MARIMO_JUPYTERLAB_VERSION` in ol-infrastructure's `src/bridge/lib/versions.py`,
 so a new image reaches users only after that pin is bumped and the stack is
-applied. Templates are baked
-into the image at `/usr/local/share/marimo/templates/` and copied into
-`~/notebooks/` by a `singleuser.lifecycleHooks.postStart` hook using `cp -n`, so
-a user's edited copy on the persistent volume is never overwritten.
+applied. Templates are baked into the image at
+`/usr/local/share/marimo/templates/` and copied into `~/notebooks/` by a
+`singleuser.lifecycleHooks.postStart` hook using `cp -n`, so a user's edited
+copy on the persistent volume is never overwritten.
 
 ### Changing the templates
 
