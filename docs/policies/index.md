@@ -27,7 +27,7 @@ These policies apply to:
 | [Disaster Recovery](disaster-recovery.md) | `DR` | Platform Engineering | 2026-10-15 |
 | [Incident Response](incident-response.md) | `IR` | Platform Engineering | 2026-10-15 |
 | [Patch Management](patch-management.md) | `PM` | Platform Engineering | 2026-10-13 |
-| [Vulnerability Management](vulnerability-management.md) | `VM` | Platform Engineering | 2026-10-13 |
+| [Vulnerability Management](vulnerability-management.md) | `VM` | Platform Engineering | 2026-12-02 |
 
 Each requirement has an ID (for example `CM-3`) so it can be cited in audits,
 issues and exceptions.
