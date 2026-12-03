@@ -83,7 +83,8 @@ not propose its own bookkeeping as the next release's contents.
 ## Commands
 
 All of these are subcommands of one slash command, and replies post visibly to
-the channel rather than only to you.
+the channel rather than only to you. The exception is a refusal, which only you
+see.
 
 | Command | What it does |
 | --- | --- |
