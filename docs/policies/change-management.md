@@ -61,10 +61,11 @@ promoted to Production is the same one tested in QA.
 **CM-4. Application releases use the release workflow.**
 MIT Learn and other applications on the
 [Concourse release workflow](../handbook/delivering/release-process/concourse-release-workflow.md)
-are released with `/doof release`. Closing the release issue is the approval
-that authorizes promotion to Production. Production refuses a release issue
-closed while any box on its checklist is unchecked, unless someone records an
-override for an urgent release. A closed issue doesn't by itself mean the release
+are released with `/doof release`. Closing the release issue once every box on
+its checklist is checked is the approval that authorizes promotion to
+Production. For an urgent release, someone can record an override instead;
+Production refuses an issue closed with unchecked boxes and no override. A
+closed issue doesn't by itself mean the release
 is running there: GitHub Deployments record what is actually deployed, and the
 release manager confirms the deploy finished. Production releases happen Monday to Thursday, 8am to 4pm Eastern,
 unless an exception in the [release process](../handbook/delivering/release-process/index.md)
