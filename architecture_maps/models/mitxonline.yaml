@@ -134,7 +134,7 @@ systems:
     kind: external
     repo: https://github.com/mitodl/mit-learn
     description: >-
-      Discovery platform; SOA consumer that pulls the MITx Online course/program catalog and S3 content files into its learning-resource index.
+      Discovery platform; SOA consumer that pulls the MITx Online course/program catalog and S3 content files into its learning-resource index, and whose frontend calls the enrollment, commerce, B2B and profile APIs live through the shared gateway.
   - id: ol-analytics-api
     name: OL Analytics API
     kind: external
@@ -177,6 +177,7 @@ flows:
   # ----- inbound: ol-analytics-api org-manager check ------------------
   - {id: analyticsapi-managercheck, source: ol-analytics-api, target: django-web, label: Org-manager check (service OAuth2), sync: true, protocol: HTTPS, data: "GET /api/v0/b2b/service/organization-manager-check/?sso_organization_id&user_global_id", trigger: on analytics request (cached 60s), tags: [cross-service, auth], provenance: {derived_from: code, contract_kind: endpoint, contract_key: /api/v0/b2b/service/organization-manager-check/, repo: 'https://github.com/mitodl/mitxonline', path: b2b/views/v0/urls.py, line: 98}}
   # ----- cross-service: MIT Learn pulls catalog (consumer) ------------
+  - {id: mitlearn-api, source: mit-learn, target: apisix, label: Learn frontend API calls (generated client), sync: true, protocol: HTTPS/JSON, data: "Enrollments, certificates, baskets/orders, B2B contract codes, user profile, CMS pages", trigger: on dashboard / product / checkout request, tags: [cross-service], provenance: {derived_from: code, contract_kind: package, contract_key: "@mitodl/mitxonline-api-axios", repo: 'https://github.com/mitodl/mit-learn', path: frontends/api/src/mitxonline/clients.ts, line: 1}}
   - {id: mitlearn-catalog, source: mit-learn, target: django-web, label: Pull course/program catalog, sync: false, protocol: REST, data: "/api/v2/{courses,programs}?live=true", trigger: "beat: every 6h (MIT Learn)", tags: [async, etl, cross-service]}
   - {id: mitlearn-content, source: mit-learn, target: django-web, label: Pull S3 content files, sync: false, protocol: S3/REST, data: edX OLX content archives, trigger: "beat: daily (MIT Learn)", tags: [async, etl, cross-service]}
 scenarios:
