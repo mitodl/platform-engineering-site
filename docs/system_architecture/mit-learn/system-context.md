@@ -8,7 +8,7 @@ title: "System Context — MIT Learn"
      See architecture_maps/README.md. -->
 # System Context — MIT Learn
 
-_Generated 2026-12-07 21:51 UTC · c4gen dev_
+_Generated 2026-12-07 21:58 UTC · c4gen dev_
 
 The widest view: **MIT Learn** and every external actor and system it
 exchanges data with. Edges shown are **curated and code-verified**; raw

@@ -8,7 +8,7 @@ title: "Dependencies & Cycles — MIT Learn"
      See architecture_maps/README.md. -->
 # Dependencies & Cycles — MIT Learn
 
-_Generated 2026-12-07 21:51 UTC · c4gen dev_
+_Generated 2026-12-07 21:58 UTC · c4gen dev_
 
 Coupling between MIT Learn and the rest of the SOA. The **matrix** and
 **cycles** below come from the deterministic witan-code graph extraction; the
