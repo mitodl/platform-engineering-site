@@ -187,7 +187,7 @@ systems:
     name: MITx Online
     kind: external
     repo: https://github.com/mitodl/mitxonline
-    description: MITx Online course/enrollment platform; SOA peer (catalog source + consumer).
+    description: MITx Online course/enrollment platform; SOA peer whose catalog MIT Learn pulls and whose catalog, enrollment, commerce, B2B and profile APIs the Learn frontend calls live through the gateway.
   - id: micromasters
     name: MicroMasters
     kind: external

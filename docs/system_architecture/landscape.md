@@ -9,7 +9,7 @@ title: "SOA System Landscape — MIT Open Learning"
      See architecture_maps/README.md. -->
 # SOA System Landscape — MIT Open Learning
 
-_Generated 2026-12-07 21:58 UTC · c4gen dev_
+_Generated 2026-12-07 22:09 UTC · c4gen dev_
 
 The holistic, whole-system view: every mapped MIT Open Learning system and the
 **cross-service data flows** between them, composed from the 11 per-system
