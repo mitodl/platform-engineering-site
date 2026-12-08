@@ -77,13 +77,13 @@ Those are never touched, even if a later template takes the same name.
 
 Double-clicking any `.py` file opens it in the marimo editor. To edit a plain
 Python helper module as text, right-click it and choose
-**Open With > Editor**. `.ipynb` files open in classic Jupyter as usual.
+**Open With > Editor**. `.ipynb` files open in JupyterLab's notebook editor as usual.
 
 The first open of a notebook builds its environment from its `/// script`
 header (see [Sandbox mode](#sandbox-mode-one-environment-per-notebook)). The
 editor opens straight away and shows that it is preparing the environment
 while uv installs packages, then starts the kernel. The templates' environments
-are built into the image, so they open in seconds. A notebook that names a
+are built into the image, so they skip that step. A notebook that names a
 package the templates don't use waits for that download the first time.
 
 Built environments live in a cache on the node's local disk, not in your home
@@ -392,9 +392,10 @@ Publish from any of these, which all do the same thing:
 - `ol-notebook publish <file>.py --name <name>` in a terminal.
 
 The name is the app's path: lowercase letters, digits and hyphens, starting
-with a letter, up to 40 characters. It defaults to the file name. Publishing
-waits until the app is serving, which takes from under a minute to a few
-minutes while the app installs the packages in its `/// script` header, then
+with a letter and not ending with a hyphen, up to 40 characters. `api`, `auth`,
+`healthz`, `login`, `logout` and `notebook-publisher` are reserved. It defaults to the file name. Publishing
+waits until the app is serving, which can take a few minutes while the app
+installs the packages in its `/// script` header, then
 gives you the URL. In JupyterLab you can close the dialog while it runs; a
 notification reports the result.
 
@@ -412,9 +413,9 @@ The flip side: the app's code runs with the token of whoever is viewing it.
 Publish only code you would run on a colleague's behalf, and open only apps
 from people you trust.
 
-When the notebook is committed with no uncommitted changes, `ol-notebook`
-records the repository and commit with the app, so you can tell later which
-version is live. The repository URL is stored without credentials.
+When the notebook is in a git repository, the app records its `origin` remote
+(without credentials), and the commit too if the file's committed copy matches
+what you published, so you can tell later which version is live.
 
 Manage your apps from **My published notebooks** at
 `https://nb.data.ol.mit.edu/services/notebook-publisher/`, which lists each
@@ -423,14 +424,16 @@ button, or from a terminal:
 
 ```bash
 ol-notebook list
-ol-notebook status <name>    # pod state, events and recent log
+ol-notebook status <name>    # pod state, restarts and events
 ol-notebook logs <name>
 ol-notebook unpublish <name>
 ```
 
-Limits: ten apps per person, each with 100m CPU, 512 MiB of memory (up to
-1 GiB) and up to 8 GiB of scratch disk. Published apps have no home directory
-and no access to yours, so read data from the warehouse, not from files.
+Limits: ten apps per person, each with 100m CPU reserved, 512 MiB of memory
+(up to 1 GiB) and up to 8 GiB of scratch disk. All apps together share a cap of
+40 pods and 4 CPU, so a publish can fail when that is full even if you have
+fewer than ten. Published apps have no home directory and no access to yours,
+so read data from the warehouse, not from files.
 
 **Public apps are not available yet.** Every app requires an SSO login. Making
 an app public, with a restricted warehouse role and a review before it goes
@@ -443,9 +446,11 @@ isn't automated yet, so for now please unpublish what you no longer need.
 
 ### Other ways to share
 
-- Export to self-contained HTML (**Download** in the marimo editor's menu), or
-  to `.ipynb` for a Jupyter collaborator.
-- Run `marimo run --sandbox <file>.py` on your own machine.
+- Export to self-contained HTML, or to `.ipynb` for a Jupyter collaborator,
+  from **Export…** in the marimo editor's menu.
+- Run `marimo run --sandbox <file>.py` on your own machine. To query the
+  warehouse there, set `STARROCKS_HOST` and run
+  `starrocks-auth --output env` first (see `ol_notebook.warehouse`).
   `--sandbox` is what builds the environment from the `/// script` header;
   without it marimo uses the base environment, which has none of the notebook
   packages.
@@ -458,7 +463,7 @@ isn't automated yet, so for now please unpublish what you no longer need.
 | A template you edited lost your changes | The templates are reset on every server start. Your version is in `~/notebooks/template-backups/<UTC timestamp>/`. Work in a duplicate from now on. |
 | `WarehouseAccessError: Your JupyterHub login has expired` | The hub could not renew your token because your hub login ended. Reload the JupyterHub page, sign in again, and re-run the cell. |
 | `WarehouseAccessError: JupyterHub returned no Keycloak token for this server` | Your server started before JupyterHub could hand tokens to it. Stop it from `/hub/home`, start it again, and re-run the cell. |
-| `WarehouseAccessError: The access token has no starrocks_username claim` | Your Keycloak account has no `saml_uid` attribute, which the claim is mapped from. Ask the platform team to fix the account. |
+| `WarehouseAccessError: The access token has no starrocks_username claim` | The Keycloak client is missing its `starrocks_username` mapper (it maps the Keycloak user id). Ask the platform team. |
 | `No database selected` or `Unknown database` | A table name without its catalog. Use `{dimensional}.table`, or the full `catalog.schema.table`. |
 | `StarRocks planner use long time ... in logical phase` | StarRocks stopped planning at its time limit, which fetching a lake table's metadata can run past. Re-run the cell, or put `/*+ SET_VAR(new_planner_optimize_timeout = 10000) */` right after `SELECT`. |
 | Counts look too high | A join to an SCD2 dimension missing its version filter, so the key matched every historical version. Add `AND <dim>.is_current` for a current-state question, or match the fact's date against the row's `effective_date`/`end_date` interval for an as-of one. |
@@ -472,8 +477,9 @@ isn't automated yet, so for now please unpublish what you no longer need.
 | Publishing says `marimo check` failed | The notebook has an error marimo can see without running it, e.g. two cells defining the same name. The message lists it; fix it in the editor and publish again. |
 | Publishing says you have the most published notebooks allowed | The limit is ten. Unpublish one from **My published notebooks** or with `ol-notebook unpublish`. |
 | A published app shows `WarehouseAccessError: This cell ran without a browser request` | A query ran with no browser request behind it, so there was no viewer token to log in with. Reload the page or interact with the app. |
-| A published app shows `WarehouseAccessError: The access token has no starrocks_username claim` | The viewer's Keycloak account has no `saml_uid` attribute. Ask the platform team to fix the account. |
-| A published app is down and stays down | Its pod failed (e.g. it ran out of memory or disk) and isn't restarted automatically. `ol-notebook status <name>` shows why; publish it again to bring it back. |
+| A published app shows `WarehouseAccessError: The access token has no starrocks_username claim` | `ol-marimo-app-client` is missing its `starrocks_username` mapper. Ask the platform team. |
+| Publishing fails with a quota error, or the app never gets a pod | All published apps together have hit the namespace's 40-pod / 4-CPU cap. Unpublish apps you no longer need, or ask the platform team. |
+| A published app is down and stays down | Its pod was evicted (usually for going over its 8 GiB scratch-disk limit) or lost with its node, and isn't replaced automatically. `ol-notebook status <name>` shows why; publish it again to bring it back. |
 
 ## Operating this environment
 
@@ -485,7 +491,6 @@ isn't automated yet, so for now please unpublish what you no longer need.
 | JupyterLab Publish command | [`ol-data-platform/packages/ol-notebook-jupyterlab/`](https://github.com/mitodl/ol-data-platform/tree/main/packages/ol-notebook-jupyterlab) |
 | Notebook publisher service | [`ol-data-platform/services/notebook-publisher/`](https://github.com/mitodl/ol-data-platform/tree/main/services/notebook-publisher) |
 | Published app runtime image | [`ol-data-platform/images/marimo-runtime/`](https://github.com/mitodl/ol-data-platform/tree/main/images/marimo-runtime) |
-| JupyterHub deployment | [`ol-infrastructure/src/ol_infrastructure/applications/jupyterhub_data/`](https://github.com/mitodl/ol-infrastructure/tree/main/src/ol_infrastructure/applications/jupyterhub_data) |
 | Publisher deployment, `marimo` namespace guardrails, apps host | [`ol-infrastructure/src/ol_infrastructure/applications/marimo_data/`](https://github.com/mitodl/ol-infrastructure/tree/main/src/ol_infrastructure/applications/marimo_data) |
 | Published app alerts | [`grafana_alerting/metric_rules/marimo_published_apps.py`](https://github.com/mitodl/ol-infrastructure/blob/main/src/ol_infrastructure/infrastructure/grafana_alerting/metric_rules/marimo_published_apps.py) |
 | Keycloak clients (`ol-marimo-client`, `ol-marimo-app-client`) | [`substructure/keycloak/ol_data_platform.py`](https://github.com/mitodl/ol-infrastructure/blob/main/src/ol_infrastructure/substructure/keycloak/ol_data_platform.py) |
@@ -536,26 +541,33 @@ so it never trusts a header set by the gateway. Each publish creates, in the
 **Pulumi does not own these objects.** They are user content. The
 `marimo_data` stack owns only the shared pieces: the publisher, its RBAC, the
 apps host certificate and OIDC plugin config, a ResourceQuota and LimitRange,
-the restricted Pod Security Standard on the namespace, and a
-ValidatingAdmissionPolicy that limits what a `MarimoNotebook` may contain (no
-sidecars, extra volumes or Secret-backed env, only the `marimo-published`
-ServiceAccount). The publisher's Role can create and delete Secrets in
+the restricted Pod Security Standard on the namespace, and
+ValidatingAdmissionPolicies on `MarimoNotebook`s, Secrets and `ApisixRoute`s.
+The `MarimoNotebook` policy admits only `run` mode, the runtime image and the
+`marimo-published` ServiceAccount, and rejects sidecars, extra volumes and
+Secret-backed env. The publisher's Role can create and delete Secrets in
 `marimo` but never read them.
 
 Day-to-day operations:
 
 - **Unpublish an app for someone:** `kubectl delete marimo <name> -n marimo`.
   Garbage collection removes its Secrets and route.
-- **A Failed app stays down.** The operator never replaces a failed bare Pod;
-  the owner publishes again to recreate it.
-- **Operator upgrades:** a `MARIMO_OPERATOR_VERSION` bump alone doesn't restart
-  apps, but a release that changes the operator's pod template changes every
-  app's spec hash and restarts them all at once.
+- **A Failed app stays down.** marimo-operator v0.3.0 recreates a pod only
+  when its spec hash changes, so an evicted app stays down. Delete the pod
+  (`kubectl delete pod <name> -n marimo`) and the operator recreates it, or
+  the owner publishes again.
+- **Operator upgrades:** the spec hash is computed from the pod the operator
+  builds (`pkg/resources/pod.go` in v0.3.0), so a release that changes that
+  pod restarts every app at once. Read the release's diff before bumping
+  `MARIMO_OPERATOR_VERSION`.
 - **Alerts:** the `marimo-published-apps` rule group fires on a crash-looping,
   OOM-killed, failed or long-pending app (to `devops-warnings`) and on the
-  namespace quota passing 90% (the default route). The alert names the
+  namespace quota passing 90% (Rootly, `severity=warning`). The alert names the
   notebook; the owner is on the `MarimoNotebook`.
-- **Stale apps:** the policy is to flag an app after 30 days with no viewer
+- **Stale apps:** the policy (decided 2026-12-07, which settles the stale-app
+  open question in the
+  [marimo-first data notebooks spec](https://github.com/mitodl/ol-infrastructure/blob/main/docs/plans/marimo-first-data-notebooks-spec.md))
+  is to flag an app after 30 days with no viewer
   traffic and unpublish it at 60, and to unpublish an app 14 days after its
   owner's Keycloak account is disabled unless ownership is transferred (rewrite
   the `ol.mit.edu/owner` annotation and the `ol.mit.edu/owner-hash` label).
@@ -577,8 +589,8 @@ single sign-in work, and breaking any one of them surfaces as a
   the ID token has less than two minutes left. A dead refresh token makes the
   hub answer 403, which `ol-notebook` reports as an expired hub login.
 - `ol-marimo-client`, the hub's Keycloak client, has a `starrocks_username`
-  mapper from the `saml_uid` attribute. StarRocks' `keycloak_jwt` integration
-  logs the user in under that claim.
+  mapper from the Keycloak user id, which every account has however it logs
+  in. StarRocks' `keycloak_jwt` integration logs the user in under that claim.
 
 The tokens include a refresh token, so servers reach the hub API over HTTPS
 (`KubeSpawner.hub_connect_url` is the hub's public name, routed in-cluster to
