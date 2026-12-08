@@ -8,7 +8,7 @@ title: "Dependencies & Cycles — MITx Online"
      See architecture_maps/README.md. -->
 # Dependencies & Cycles — MITx Online
 
-_Generated 2026-10-14 15:14 UTC · c4gen dev_
+_Generated 2026-12-07 21:58 UTC · c4gen dev_
 
 Coupling between MITx Online and the rest of the SOA. The **matrix** and
 **cycles** below come from the deterministic witan-code graph extraction; the
@@ -20,7 +20,7 @@ Coupling between MITx Online and the rest of the SOA. The **matrix** and
 | --- | --- |
 | **apisix** | mitxonline |
 | **keycloak** | mitxonline |
-| **mit-learn** | mitxonline |
+| **mit-learn** | apisix, mitxonline |
 | **mitxonline** | keycloak, mitxonline-openedx, unified-ecommerce |
 | **mitxonline-openedx** | mitxonline |
 | **ol-analytics-api** | mitxonline |
