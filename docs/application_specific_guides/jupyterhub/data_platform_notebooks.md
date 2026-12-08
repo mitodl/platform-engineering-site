@@ -171,11 +171,11 @@ Configured for users:
 | Variable | Meaning |
 |---|---|
 | `STARROCKS_HOST` | StarRocks frontend for this environment. `ol-notebook` connects to it over TLS on port 9030. |
-| `STARROCKS_CATALOG` | The data lake catalog, e.g. `ol_data_lake_production` (`ol_data_lake_qa` in QA). The templates use it to qualify table names. |
+| `STARROCKS_CATALOG` | The data lake catalog that checks each query against your own roles, e.g. `ol_governed_lake_production` (`ol_governed_lake_qa` in QA). The templates use it to qualify table names. |
 
 A StarRocks connection starts in `default_catalog`, not the lake, so every
 table name is `catalog.schema.table`. The templates build `dimensional` (e.g.
-`ol_data_lake_production.ol_warehouse_production_dimensional`) from
+`ol_governed_lake_production.ol_warehouse_production_dimensional`) from
 `STARROCKS_CATALOG`, so the same notebook runs in QA and production.
 
 The CI hub's StarRocks has no Keycloak login, so notebooks on `nb-ci` cannot
