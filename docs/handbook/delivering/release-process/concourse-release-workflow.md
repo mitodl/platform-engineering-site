@@ -2,9 +2,10 @@
 
 This is the release workflow that replaces Doof. An app on it is released from
 Slack with `/doof`, verified through a GitHub issue checklist, and promoted to
-production by closing that issue. There is no `release-candidate` branch and no
-`release` branch: the same image that ran in QA is the image that runs in
-production, and the release is identified by a calendar version tag.
+production by closing that issue once every box is checked (or the checklist
+is overridden for an urgent release). There is no `release-candidate` branch and no `release` branch: the same image that ran in
+QA is the image that runs in production, and the release is identified by a
+calendar version tag.
 
 Apps still on the legacy workflow are described in
 [Webapp release process](webapp-release-process.md). Doof drives those until
@@ -62,7 +63,9 @@ sequenceDiagram
 
 Closing the release issue _is_ the promotion gate. The Slack button and
 `/doof promote` are two ways of closing it; closing it by hand in GitHub works
-just as well.
+just as well. Whichever way it's closed, Production refuses a release issue
+that still has an unchecked box, unless the checklist was overridden; see
+[Unchecked boxes and urgent releases](#unchecked-boxes-and-urgent-releases).
 
 ## Versions
 
@@ -80,7 +83,8 @@ not propose its own bookkeeping as the next release's contents.
 ## Commands
 
 All of these are subcommands of one slash command, and replies post visibly to
-the channel rather than only to you.
+the channel rather than only to you. The exception is a refusal, which only you
+see.
 
 | Command | What it does |
 | --- | --- |
@@ -91,7 +95,8 @@ the channel rather than only to you.
 | `/doof release-notes <app>` | Lists the unreleased commits. |
 | `/doof release-status [app]` | Reports release issue status, for one app or all of them. |
 | `/doof wait-for-checkboxes <app>` | Watches a checklist and reports each author as they finish. |
-| `/doof promote <app>` | Closes the release issue, which triggers the production deploy. |
+| `/doof promote <app>` | Closes the release issue, which triggers the production deploy. Refuses while any box is unchecked, and names who still has to check theirs. |
+| `/doof promote <app> override <reason>` | Promotes even with boxes unchecked, for an urgent release. See below. |
 | `/doof abandon <app>` | Tears down an in-flight release (branch and tag) and cancels a pending hotfix request. |
 | `/doof publish <app>` | Not usable yet. No generated pipeline defines a `publish` job and no library is registered. |
 
@@ -114,6 +119,52 @@ Three things about that flow are worth knowing.
   shown by name instead.
 - The `promote-ready` label the bot applies is bookkeeping to stop the
   notification repeating, not a gate signal.
+
+## Unchecked boxes and urgent releases
+
+Production deploys a release only when every box on its release issue is
+checked. The check-off is where a person confirms each change works in QA
+before it ships, so nothing that closes the issue skips it:
+
+- `/doof promote <app>` refuses while any box is unchecked. The reply is
+  visible only to you, says how many boxes are unchecked and names the authors
+  who still have boxes to check. The issue stays open.
+- The Slack promote button checks again when clicked. If a box was unchecked
+  after the button was posted, it refuses and stays clickable.
+- An issue closed by hand with an unchecked box is refused by the Production
+  job: nothing is deployed and the Production build fails. The issue is
+  normally labelled `ops:refused` and the bot posts the refusal in Slack, but
+  that message gives the more common cause (QA has moved past what the issue
+  approved), so check the issue's boxes too.
+
+A refused issue stays refused, and checking the boxes after the close doesn't
+reliably help: for an app release, Production reads the checklist the issue was
+closed with. Re-run the app's QA job to post a new release issue, check its
+boxes, and promote that one. Closing through `/doof promote` avoids this,
+because it refuses before anything is closed.
+
+An issue with no checklist, such as a release with only infrastructure
+changes, isn't affected.
+
+### Overriding the checklist
+
+For a hotfix or an urgent patch that can't wait for every author, run:
+
+```text
+/doof promote <app> override <reason>
+```
+
+This comments on the release issue with who overrode it, the reason and the
+boxes still unchecked, adds the `ops:skip-checklist` label, closes the issue,
+and posts the override to the app's Slack channel. If the label can't be added,
+nothing is closed or announced, and the comment is normally removed again.
+
+To override while closing by hand in GitHub, add the `ops:skip-checklist` label
+first, then close the issue. Adding labels needs triage access to the repo, so
+people outside the team can't apply it to these public repos. The bot creates
+the label the first time the command is used in a repo; until then, creating
+it needs write access. A hand-applied override isn't announced in Slack and
+records no reason, so prefer the command.
 
 ## Hotfixes
 
