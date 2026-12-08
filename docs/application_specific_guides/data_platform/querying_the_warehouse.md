@@ -3,7 +3,7 @@ title: "Querying the data warehouse on StarRocks"
 ---
 # Querying the data warehouse on StarRocks
 
-The Starburst Galaxy web UI and laptop dbt-trino builds stop working when Galaxy access is revoked on 2027-01-29, the day before the contract ends. The warehouse tables are the same Iceberg tables on StarRocks. Query them through the `ol_governed_lake_production` catalog, e.g. `ol_governed_lake_production.ol_warehouse_production_mart.marts__combined__users`, which checks each query against your own roles. Data engineers and the platform's services also see `ol_data_lake_production`, the catalog dbt builds through; nobody else can read it. Which way in depends on what you are doing.
+The Starburst Galaxy web UI and laptop dbt-trino builds stop working when Galaxy access is revoked on 2027-01-29, the day before the contract ends. The warehouse tables are the same Iceberg tables on StarRocks. Query them through the `ol_governed_lake_production` catalog, e.g. `ol_governed_lake_production.ol_warehouse_production_mart.marts__combined__users`, which checks each query against your own roles. Data engineers, platform admins and the platform's services also see `ol_data_lake_production`, the catalog dbt builds through; nobody else can read it. Which way in depends on what you are doing.
 
 ## Superset SQL Lab
 
