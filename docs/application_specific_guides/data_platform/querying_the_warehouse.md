@@ -12,7 +12,7 @@ The Starburst Galaxy web UI and laptop dbt-trino builds stop working when Galaxy
 - `ol_data_engineer` can query every table.
 - Other roles with SQL Lab, mainly `ol_researcher`, can query only the tables they have a Superset dataset for.
 
-Queries run as Superset's shared read-only account, not as you.
+Queries run against `ol_data_lake_production` as Superset's shared read-only account, not as you, so Superset's own permissions above decide what you can query, not your StarRocks roles.
 
 ## Notebooks
 
