@@ -449,8 +449,9 @@ isn't automated yet, so for now please unpublish what you no longer need.
 - Export to self-contained HTML, or to `.ipynb` for a Jupyter collaborator,
   from **Export…** in the marimo editor's menu.
 - Run `marimo run --sandbox <file>.py` on your own machine. To query the
-  warehouse there, set `STARROCKS_HOST` and run
-  `starrocks-auth --output env` first (see `ol_notebook.warehouse`).
+  warehouse there, set `STARROCKS_HOST` and load your credentials from an
+  ol-data-platform checkout with `eval "$(bin/starrocks-auth --output env)"`,
+  which sets `STARROCKS_USER` and `STARROCKS_ID_TOKEN_FILE`.
   `--sandbox` is what builds the environment from the `/// script` header;
   without it marimo uses the base environment, which has none of the notebook
   packages.
@@ -478,7 +479,7 @@ isn't automated yet, so for now please unpublish what you no longer need.
 | Publishing says you have the most published notebooks allowed | The limit is ten. Unpublish one from **My published notebooks** or with `ol-notebook unpublish`. |
 | A published app shows `WarehouseAccessError: This cell ran without a browser request` | A query ran with no browser request behind it, so there was no viewer token to log in with. Reload the page or interact with the app. |
 | A published app shows `WarehouseAccessError: The access token has no starrocks_username claim` | `ol-marimo-app-client` is missing its `starrocks_username` mapper. Ask the platform team. |
-| Publishing fails with a quota error, or the app never gets a pod | All published apps together have hit the namespace's 40-pod / 4-CPU cap. Unpublish apps you no longer need, or ask the platform team. |
+| Publishing times out after 5 minutes with "The notebook didn't start serving" | One cause is that all published apps together have hit the namespace's 40-pod / 4-CPU cap, so the app's pod is never admitted. Unpublish apps you no longer need, or ask the platform team to check the `marimo` namespace's quota. |
 | A published app is down and stays down | Its pod was evicted (usually for going over its 8 GiB scratch-disk limit) or lost with its node, and isn't replaced automatically. `ol-notebook status <name>` shows why; publish it again to bring it back. |
 
 ## Operating this environment
