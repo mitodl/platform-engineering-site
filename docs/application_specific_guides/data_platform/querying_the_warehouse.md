@@ -3,7 +3,7 @@ title: "Querying the data warehouse on StarRocks"
 ---
 # Querying the data warehouse on StarRocks
 
-The Starburst Galaxy web UI and laptop dbt-trino builds stop working when Galaxy access is revoked on 2027-01-29, the day before the contract ends. The warehouse tables are the same Iceberg tables on StarRocks, under the `ol_data_lake_production` catalog, e.g. `ol_data_lake_production.ol_warehouse_production_mart.marts__combined__users`. Which way in depends on what you are doing.
+The Starburst Galaxy web UI and laptop dbt-trino builds stop working when Galaxy access is revoked on 2027-01-29, the day before the contract ends. The warehouse tables are the same Iceberg tables on StarRocks. Query them through the `ol_governed_lake_production` catalog, e.g. `ol_governed_lake_production.ol_warehouse_production_mart.marts__combined__users`, which checks each query against your own roles. Data engineers and the platform's services also see `ol_data_lake_production`, the catalog dbt builds through; nobody else can read it. Which way in depends on what you are doing.
 
 ## Superset SQL Lab
 
@@ -55,7 +55,7 @@ conn = mysql.connector.connect(
 
 StarRocks checks the token only when you connect, so open a new connection rather than holding one for hours.
 
-Use `--env qa` for the QA lake (`ol_data_lake_qa`).
+Use `--env qa` for the QA lake (`ol_governed_lake_qa`).
 
 ## dbt development builds
 
