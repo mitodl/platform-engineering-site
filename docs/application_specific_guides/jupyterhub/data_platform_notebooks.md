@@ -374,8 +374,11 @@ https://nb.data.ol.mit.edu/hub/user-redirect/marimo/?file=shared_nb/<your folder
 ```
 
 (`nb-qa.data.ol.mit.edu` in QA.) The link opens the notebook in the viewer's
-own server, so it runs as them: their warehouse roles, their resource profile.
-To keep a copy they can change, they duplicate it into their own home.
+own server, so once they run it, the author's code runs as them: their
+warehouse roles, their home directory and anything saved there (such as a `gh`
+login), their resource profile. marimo doesn't run a notebook when it opens, so
+read the code before running one from someone you don't know. To keep a copy
+they can change, they duplicate it into their own home.
 
 ### Publish an app
 
@@ -448,10 +451,19 @@ isn't automated yet, so for now please unpublish what you no longer need.
 
 - Export to self-contained HTML, or to `.ipynb` for a Jupyter collaborator,
   from **Export…** in the marimo editor's menu.
-- Run `marimo run --sandbox <file>.py` on your own machine. To query the
-  warehouse there, set `STARROCKS_HOST` and load your credentials from an
-  ol-data-platform checkout with `eval "$(bin/starrocks-auth --output env)"`,
-  which sets `STARROCKS_USER` and `STARROCKS_ID_TOKEN_FILE`.
+- Run `marimo run --sandbox <file>.py` on your own machine; uv installs
+  `ol-notebook` from PyPI there. To query the warehouse, run it under
+  `starrocks-auth` from an ol-data-platform checkout, which logs you in, opens
+  a tunnel to StarRocks, and keeps your token fresh while the app runs (see
+  [Querying the warehouse](../data_platform/querying_the_warehouse.md) for the
+  kubectl context it needs). The tunnel ends at `127.0.0.1`, so turn off the
+  TLS hostname check:
+
+  ```bash
+  STARROCKS_TLS_VERIFY_IDENTITY=false uv run bin/starrocks-auth --env production \
+    --port-forward --output exec -- uvx marimo run --sandbox /path/to/notebook.py
+  ```
+
   `--sandbox` is what builds the environment from the `/// script` header;
   without it marimo uses the base environment, which has none of the notebook
   packages.
