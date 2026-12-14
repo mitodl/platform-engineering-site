@@ -71,7 +71,6 @@ Slack threads:
 
 ## Action Items
 
-- Add a test that exercises the new account journey to the end to end testing canary pipeline - [pdpinch@mit.edu](mailto:pdpinch@mit.edu)
-- There was no alerting during the outage - need more nuanced alerting for this class of failure mode as well as necessary monitoring. "Belt and suspenders".
-- We need better mechanisms for signposting PRs that require greater than normal levels of review, testing, and general care (Witan code, pre-commit checks? Optibot!)
-- Tweak optibot to signpost critical path reviews requiring more care (first on the list: Keycloak SCIM)
+- Add a test that exercises the new account journey to the end to end testing canary pipeline. **Owner:** Peter Pinch
+- There was no alerting during the outage - need more nuanced alerting for this class of failure mode as well as necessary monitoring. "Belt and suspenders". **Owner:** Tobias Macey
+- Tweak optibot to signpost critical path reviews requiring more care (first on the list: Keycloak SCIM). **Owner:** Chris Patti
