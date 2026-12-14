@@ -39,7 +39,7 @@ Symptom: MITx Online users were getting redirected to a blank sign in page from 
 - Payload sizes: Keycloak's `POST /scim/v2/Users` to mitxonline dropped about 30 bytes at the onset on all three outbound IPs. That fits `fullName` leaving the payload. No IP recovered at any point after Friday's edit.
 - The Friday edit: a browser PUT to an existing attribute (`KeycloakResourceSchemaAttributes/68236a89-…`). Monday's fix had to POST a new one, so the mapping hadn't existed before.
 - No other changes: there were no SCIM admin writes or DELETEs over the weekend. The only other activity was a Pulumi run Friday at 21:39 UTC that just read the config.
-- Signups: organic signups failed starting at 21:55 UTC Friday, right after the backfill's own registration calls.
+- Signups: organic signups were failing again by 21:55 UTC Friday, right after the backfill's own registration calls.
 
 ### Resolution
 
