@@ -62,7 +62,10 @@ sequenceDiagram
 
 Closing the release issue _is_ the promotion gate. The Slack button and
 `/doof promote` are two ways of closing it; closing it by hand in GitHub works
-just as well.
+too. Production refuses a release issue closed with unchecked boxes. For an
+urgent release whose authors can't check their boxes (someone is out, say),
+`/doof promote <app> override <reason>` skips the checklist and records on the
+issue who skipped it, why, and which boxes were still open.
 
 ## Versions
 
@@ -79,8 +82,11 @@ not propose its own bookkeeping as the next release's contents.
 
 ## Commands
 
-All of these are subcommands of one slash command, and replies post visibly to
-the channel rather than only to you.
+All of these are subcommands of one slash command. Type it at the start of
+the Slack message: Slack only runs a slash command that comes first, and posts
+anything else as plain text that the bot never sees. Results post visibly to the
+channel. A refused or mistyped command replies only to you, so nobody else in
+the channel sees why nothing happened.
 
 | Command | What it does |
 | --- | --- |
@@ -91,9 +97,13 @@ the channel rather than only to you.
 | `/doof release-notes <app>` | Lists the unreleased commits. |
 | `/doof release-status [app]` | Reports release issue status, for one app or all of them. |
 | `/doof wait-for-checkboxes <app>` | Watches a checklist and reports each author as they finish. |
-| `/doof promote <app>` | Closes the release issue, which triggers the production deploy. |
+| `/doof promote <app>` | Closes the release issue, which triggers the production deploy. Refuses while boxes are unchecked and names who still has to check them. |
+| `/doof promote <app> override <reason>` | Promotes with boxes still unchecked, for an urgent release. The reason is recorded on the issue. |
 | `/doof abandon <app>` | Tears down an in-flight release (branch and tag) and cancels a pending hotfix request. |
-| `/doof publish <app>` | Not usable yet. No generated pipeline defines a `publish` job and no library is registered. |
+| `/doof publish <library> [package]` | Triggers the library's Concourse publish job, to PyPI or npm. A monorepo library needs the package named. With no argument it lists the libraries. |
+| `/doof version [app]` | Shows what RC and Production are running. |
+| `/doof uptime` | Checks the bot is alive and its pollers are running. |
+| `/doof help` | Lists the commands. |
 
 ## Verifying a release candidate
 
@@ -194,8 +204,8 @@ merge-back.
 - Invocation changed. Doof was `@doof <command>` in a channel bound to a project.
   This bot is `/doof <subcommand> <app>` from anywhere, with the app named.
 - `preview` and `abandon` are new. `hotfix` was rebuilt on the new machinery.
-- Doof's `version`, `hash`, `what needs review`, `start new releases` and
-  `uptime` have no equivalent yet.
+- Doof's `hash`, `what needs review` and `start new releases` have no equivalent
+  yet.
 - Doof narrated the whole lifecycle in Slack. This bot posts a ready-to-promote
   message, RC and production deployment milestones, and a nag when a release has
   sat cut-but-unfinished for 24 hours. Rollout narration comes from kubewatch,
@@ -210,6 +220,9 @@ merge-back.
 
 ## When something looks stuck
 
+- A command did nothing. Check it was the first thing in the message; if
+  anything came before it, Slack posted it as text. If it was first, the bot may
+  have refused it with a reply only you can see.
 - The release job binds a version when the build is scheduled, so a build
   triggered without a fresh resource check reuses the previous version. The bot
   always forces that check and refuses to trigger if it fails; if you trigger
