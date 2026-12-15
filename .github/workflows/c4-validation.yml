@@ -30,7 +30,7 @@ jobs:
       # so a different PlantUML/Graphviz build would emit different bytes and
       # report false drift. Bump both in lockstep (and re-render) when updating.
       kroki:
-        image: yuzutech/kroki@sha256:a4341ac44cd2590124da7142d13fdf5d83eadc2b94c023d018a2227695a30da1
+        image: yuzutech/kroki@sha256:9aba2e09c41bffffe211550d361f94f8e040ed0bfdb39e23658a079ded563fc8
         ports:
           - 8000:8000
     env:
