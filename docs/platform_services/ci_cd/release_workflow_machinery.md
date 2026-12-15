@@ -70,7 +70,11 @@ the whole git side of a release:
 
 `github-issues` opens the release issue from `body_file` and, configured with
 `issue_state: closed` and `skip_if_labeled: [abandoned]`, acts as the production
-gate. `github-deployments` records the RC and Production GitHub Deployments. Its
+gate. Before it deploys, the Production job's `assert-gate-names-deploy` task
+refuses an issue that still has an unchecked box unless it carries
+`ops:skip-checklist`, and labels a refused issue `ops:refused`
+([user-facing rules](../../handbook/delivering/release-process/concourse-release-workflow.md#unchecked-boxes-and-urgent-releases)).
+`github-deployments` records the RC and Production GitHub Deployments. Its
 `put action: finish` takes an optional `comment_on_issue_file`; the Production
 job passes the release gate's `gh_issue.json`, so that on success the resource
 comments the Deployment on the issue whose closing authorized the promotion. The
@@ -123,7 +127,8 @@ main-branch checkout does not hold that tree.
 Socket Mode, deployed by its own Pulumi project into the `operations` namespace
 of the `applications.Production` EKS cluster. It is a thin adapter over the
 machinery above: `/doof release` forces a resource check then triggers a job,
-`/doof promote` closes an issue then forces the gate resource to check.
+`/doof promote` closes an issue then forces the gate resource to check, and
+refuses to close one with unchecked boxes unless given `override <reason>`.
 
 Its background loops:
 
