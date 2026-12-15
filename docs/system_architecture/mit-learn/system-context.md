@@ -8,7 +8,7 @@ title: "System Context — MIT Learn"
      See architecture_maps/README.md. -->
 # System Context — MIT Learn
 
-_Generated 2026-10-14 15:14 UTC · c4gen dev_
+_Generated 2026-12-07 22:09 UTC · c4gen dev_
 
 The widest view: **MIT Learn** and every external actor and system it
 exchanges data with. Edges shown are **curated and code-verified**; raw
@@ -38,7 +38,7 @@ into its [container view](container.md).
 | **LLM Provider (OpenAI-compatible)** | Backing model for completions behind LiteLLM (e.g. gpt-4o-mini). |
 | **Mailgun** | Transactional/digest email delivery (via anymail). |
 | **PostHog** | Product analytics and feature flags; exports raw events to S3 (Parquet). |
-| **MITx Online** | MITx Online course/enrollment platform; SOA peer (catalog source + consumer). |
+| **MITx Online** | MITx Online course/enrollment platform; SOA peer whose catalog MIT Learn pulls and whose catalog, enrollment, commerce, B2B and profile APIs the Learn frontend calls live through the gateway. |
 | **MicroMasters** | MicroMasters program platform; SOA peer (catalog + Wagtail pages source). |
 | **OL Data Platform (Dagster / Hightouch)** | Dagster pipelines POST content webhooks; Hightouch reverse-ETL writes ProgramCertificate rows directly into MIT Learn's Postgres. |
 | **OL Analytics API** | B2B site-license analytics over StarRocks. The organization dashboard calls it from the browser on analytics.learn.mit.edu, behind the b2b-contract-manager-dashboard and b2b-learner-analytics PostHog flags. |

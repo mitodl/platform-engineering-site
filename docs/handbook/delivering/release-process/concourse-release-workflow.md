@@ -82,9 +82,11 @@ not propose its own bookkeeping as the next release's contents.
 
 ## Commands
 
-All of these are subcommands of one slash command, and replies post visibly to
-the channel rather than only to you. The exception is a refusal, which only you
-see.
+All of these are subcommands of one slash command. Type it at the start of
+the Slack message: Slack only runs a slash command that comes first, and posts
+anything else as plain text that the bot never sees. Results post visibly to the
+channel. A refused or mistyped command replies only to you, so nobody else in
+the channel sees why nothing happened.
 
 | Command | What it does |
 | --- | --- |
@@ -98,7 +100,10 @@ see.
 | `/doof promote <app>` | Closes the release issue, which triggers the production deploy. Refuses while any box is unchecked, and names who still has to check theirs. |
 | `/doof promote <app> override <reason>` | Promotes even with boxes unchecked, for an urgent release. See below. |
 | `/doof abandon <app>` | Tears down an in-flight release (branch and tag) and cancels a pending hotfix request. |
-| `/doof publish <app>` | Not usable yet. No generated pipeline defines a `publish` job and no library is registered. |
+| `/doof publish <library> [package]` | Triggers the library's Concourse publish job, to PyPI or npm. A monorepo library needs the package named. With no argument it lists the libraries. |
+| `/doof version [app]` | Shows what RC and Production are running. |
+| `/doof uptime` | Checks the bot is alive and its pollers are running. |
+| `/doof help` | Lists the commands. |
 
 ## Verifying a release candidate
 
@@ -245,8 +250,8 @@ merge-back.
 - Invocation changed. Doof was `@doof <command>` in a channel bound to a project.
   This bot is `/doof <subcommand> <app>` from anywhere, with the app named.
 - `preview` and `abandon` are new. `hotfix` was rebuilt on the new machinery.
-- Doof's `version`, `hash`, `what needs review`, `start new releases` and
-  `uptime` have no equivalent yet.
+- Doof's `hash`, `what needs review` and `start new releases` have no equivalent
+  yet.
 - Doof narrated the whole lifecycle in Slack. This bot posts a ready-to-promote
   message, RC and production deployment milestones, and a nag when a release has
   sat cut-but-unfinished for 24 hours. Rollout narration comes from kubewatch,
@@ -261,6 +266,9 @@ merge-back.
 
 ## When something looks stuck
 
+- A command did nothing. Check it was the first thing in the message; if
+  anything came before it, Slack posted it as text. If it was first, the bot may
+  have refused it with a reply only you can see.
 - The release job binds a version when the build is scheduled, so a build
   triggered without a fresh resource check reuses the previous version. The bot
   always forces that check and refuses to trigger if it fails; if you trigger
