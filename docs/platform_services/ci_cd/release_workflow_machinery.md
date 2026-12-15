@@ -194,14 +194,22 @@ pipelines live in `infrastructure`; the image builds and the library publish met
 pipelines live in `main`. A `fly` command aimed at the wrong team 404s silently
 rather than erroring usefully.
 
+## Library publishing
+
+`/doof publish <library> [package]` does not go through the app release
+pipelines. Libraries have their own registry,
+[`bridge/settings/libraries.py`](https://github.com/mitodl/ol-infrastructure/blob/main/src/bridge/settings/libraries.py),
+which the bot reads from `LIBRARIES_CONFIG`. Each entry names the library's
+publish pipeline, its Concourse team (`main`, not the bot's `infrastructure`),
+and either one publish job or, for a monorepo, a per-package job prefix. The
+bot triggers that job, and refuses if the pipeline is paused. Libraries that
+publish themselves outside Concourse are listed in the same file with the
+reason, and the bot replies with it instead of "unknown library".
+
 ## Supported by the resource, not wired up in pipelines
 
-Two things the machinery can do are not enabled anywhere, so do not read their
+One thing the machinery can do is not enabled anywhere, so do not read its
 presence as working behavior.
-
-`/doof publish` triggers a Concourse job named `publish`. No generated pipeline
-defines one, and no library is registered in the app registry, so library
-releases (RFC phase 3) do not run through this workflow yet.
 
 Changelog management is implemented in the release resource (`changelog_style`,
 either a cumulative `CHANGELOG.md` or a file per release) but no pipeline sets
