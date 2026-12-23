@@ -92,6 +92,7 @@ nav:
           - Updating This Site: getting_started_and_how_tos/update_this_site.md
           - Applications & Services: getting_started_and_how_tos/pe-product-infra-map.md
           - Impersonating Users in Keycloak: getting_started_and_how_tos/impersonate_users_keycloak.md
+          - Getting Support For Touchstone Authentication: getting_started_and_how_tos/touchstone_support.md
       - Platform Services:
           - Secrets Management (Vault):
               - Restoring Vault Backups: platform_services/secrets_management/restore_vault_backups.md
